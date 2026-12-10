@@ -71,8 +71,10 @@ and the game plays itself as a demo; any key returns to the title, and `K` or
 
 ## How it works
 
-[docs/architecture.html](docs/architecture.html) is an illustrated guide with
-interactive diagrams (open it in a browser). The source is in
+**[Read the illustrated guide](https://kennethban.github.io/honey-run-apple2/)**:
+19 sections with interactive diagrams (page flipping, the tile map, scrolling,
+sprites, collision, sound and more). Its source is
+[docs/architecture.html](docs/architecture.html). The program's source is in
 [src/](src/) (start at [src/bee.s](src/bee.s)), with a note above every routine. In short:
 
 - **Page flipping.** Each frame is drawn on the hidden hi-res page and shown
