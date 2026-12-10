@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Honey Run: how it works</title>
+<style>
+:root{
+  --bg:#fbfaf6; --panel:#ffffff; --ink:#22211d; --muted:#6b675c; --line:#dcd8cc;
+  --accent:#c2570c; --accent2:#1f6f8b; --code:#f3f0e6; --good:#2e7d32; --bad:#c62828;
+  --cell:#eee9da; --hl:#ffe08a;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#17171a; --panel:#1f2024; --ink:#e8e6df; --muted:#9a968a; --line:#3a3b40;
+    --accent:#ff9a4d; --accent2:#6cc4e0; --code:#26272c; --good:#7bd88f; --bad:#ff7b72;
+    --cell:#2b2c31; --hl:#6b5a1e; }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{display:grid;grid-template-columns:230px minmax(0,1fr);max-width:1180px;margin:0 auto}
+nav{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:22px 14px;border-right:1px solid var(--line);font-size:14px}
+nav b{display:block;margin-bottom:8px;font-size:15px}
+nav a{display:block;color:var(--muted);text-decoration:none;padding:3px 6px;border-radius:5px}
+nav a:hover{color:var(--ink);background:var(--cell)}
+main{padding:28px 34px 80px;min-width:0}
+h1{font-size:30px;margin:0 0 4px}
+h2{font-size:22px;margin:46px 0 8px;padding-top:10px;border-top:1px solid var(--line)}
+h3{font-size:17px;margin:22px 0 6px}
+p{margin:8px 0}
+.lead{color:var(--muted);margin-bottom:18px}
+code,pre{font-family:ui-monospace,Consolas,"Courier New",monospace;font-size:13px}
+code{background:var(--code);padding:1px 4px;border-radius:4px}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow:auto;line-height:1.4;margin:10px 0}
+pre .c{color:var(--muted)}
+.widget{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:14px 0}
+.widget > .t{font-weight:600;margin-bottom:8px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+button{font:inherit;font-size:14px;padding:5px 12px;border-radius:7px;border:1px solid var(--line);background:var(--cell);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+canvas{max-width:100%;border-radius:6px;background:#000;image-rendering:pixelated}
+.note{color:var(--muted);font-size:14px}
+.out{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--code);padding:8px 10px;border-radius:7px;white-space:pre-wrap;min-height:2.6em}
+table{border-collapse:collapse;margin:10px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:5px 10px;text-align:left}
+th{background:var(--cell)}
+.steps{display:flex;flex-wrap:wrap;gap:6px}
+.steps button{position:relative}
+.mem{display:flex;gap:16px;flex-wrap:wrap}
+.membar{width:230px;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.membar div{padding:4px 8px;font-size:12.5px;cursor:pointer;border-bottom:1px solid var(--line);font-family:ui-monospace,Consolas,monospace}
+.membar div:last-child{border-bottom:0}
+.membar div.sel{outline:2px solid var(--accent);outline-offset:-2px}
+.bits{display:flex;gap:3px;align-items:center}
+.bit{width:26px;height:26px;border:1px solid var(--line);border-radius:4px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-family:ui-monospace,monospace;font-size:13px;background:var(--cell);user-select:none}
+.bit.on{background:var(--ink);color:var(--bg)}
+.bit.pal{border-color:var(--accent);margin-left:6px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:14px}
+.kv span:nth-child(odd){color:var(--muted)}
+.hit{color:var(--bad);font-weight:700}.ok{color:var(--good);font-weight:700}
+@media (max-width:820px){.wrap{grid-template-columns:1fr}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:20px 16px 60px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+<b>Honey Run</b>
+<a href="#overview">1. Overview</a>
+<a href="#memory">2. Memory map</a>
+<a href="#frame">3. One frame</a>
+<a href="#colour">4. Hi-res colour</a>
+<a href="#flip">5. Page flipping</a>
+<a href="#tilemap">6. The tile map</a>
+<a href="#scroll">7. Scrolling</a>
+<a href="#rows">8. Drawing a row</a>
+<a href="#occ">9. Occupancy map</a>
+<a href="#sprites">10. Sprites</a>
+<a href="#collision">11. Collision</a>
+<a href="#camera">12. Camera</a>
+<a href="#input">13. Input</a>
+<a href="#world">14. World and rules</a>
+<a href="#sound">15. Sound</a>
+<a href="#demo">16. Title and demo</a>
+<a href="#boot">17. Disk and boot</a>
+<a href="#build">18. Build and tests</a>
+<a href="#modern">19. Modern ideas</a>
+</nav>
+<main>
+
+<h1>Honey Run: how it works</h1>
+<p class="lead">An architecture guide to the Apple II+ game in this folder. The diagrams are live: click, drag and step through them. Code excerpts are from the files in <code>src/</code> unless noted.</p>
+
+<h2 id="overview">1. Overview</h2>
+<p>Honey Run is about 3,200 lines of commented 6502 assembly in twelve files, plus generated tables. It runs on a 48K Apple II+ with no operating system: the disk boots straight into the game. Three constraints shape everything:</p>
+<ul>
+<li><b>Speed.</b> The CPU runs at 1 MHz, about a million simple steps a second. A full hi-res screen is 7,680 bytes, so just clearing it costs a twentieth of a second. The game draws a scrolling frame in about 46,000 cycles (22 frames a second) by never touching bytes it doesn't have to. Frames with a sound effect take longer, because the speaker needs the CPU: the slowest, when nectar is banked, are around 70,000.</li>
+<li><b>Colour.</b> A hi-res pixel's colour depends on whether its column is even or odd. Moving a picture one pixel sideways changes its colours, which makes smooth scrolling awkward.</li>
+<li><b>Memory.</b> The program and its tables must fit in $6000–$BEFF (just under 24K; the boot loader reads whole tracks, so the last page it may fill is $BE). That limits how much pre-computed art can be kept.</li>
+</ul>
+<p>The answer to all three is the same: do the expensive work on a modern computer at build time, and leave the 6502 with table lookups and straight copies.</p>
+<table>
+<tr><th>File</th><th>Role</th></tr>
+<tr><td><code>src/bee.s</code></td><td>Constants and zero-page variables; includes the files below</td></tr>
+<tr><td><code>src/main.s</code></td><td>Start-up, main loop, new game / day / flight</td></tr>
+<tr><td><code>src/render.s</code></td><td>Background rows, sprites, threads, page flip</td></tr>
+<tr><td><code>src/input.s</code></td><td>Keyboard and joystick</td></tr>
+<tr><td><code>src/player.s</code></td><td>The bee: movement, solid tiles, camera, scrolling</td></tr>
+<tr><td><code>src/rules.s</code></td><td>Flowers, hive, flytraps, score, daylight</td></tr>
+<tr><td><code>src/enemies.s</code></td><td>Birds, wasps, spiders</td></tr>
+<tr><td><code>src/world.s</code></td><td>Meadow generation, random numbers</td></tr>
+<tr><td><code>src/sound.s</code></td><td>Tones, tunes, in-game music</td></tr>
+<tr><td><code>src/demo.s</code></td><td>The self-playing bee</td></tr>
+<tr><td><code>src/text.s</code></td><td>Text and the status panel</td></tr>
+<tr><td><code>src/title.s</code></td><td>Title page and all strings</td></tr>
+<tr><td><code>src/boot.s</code></td><td>One-sector boot loader</td></tr>
+<tr><td><code>tools/gfx.py</code></td><td>All art as text; generates tile, sprite and lookup tables and the unrolled cell blitters</td></tr>
+<tr><td><code>tools/sound.py</code></td><td>Note table and tunes</td></tr>
+<tr><td><code>tools/asm6502.py</code></td><td>The assembler</td></tr>
+<tr><td><code>tools/emu.py</code>, <code>tools/test_game.py</code></td><td>A 6502 test harness and scripted gameplay tests</td></tr>
+<tr><td><code>tools/scratch.py</code></td><td>Follows the code to find which registers and shared work bytes each routine changes, and keeps the <code>Scratch:</code> note above each routine true</td></tr>
+<tr><td><code>build.py</code></td><td>Runs the generators, assembles, writes <code>honeyrun.dsk</code></td></tr>
+</table>
+
+<h2 id="memory">2. Memory map</h2>
+<p>Click a region to see what lives there.</p>
+<div class="widget">
+<div class="mem">
+<div class="membar" id="membar"></div>
+<div style="flex:1;min-width:240px"><div class="t" id="memtitle"></div><div id="memdesc"></div></div>
+</div>
+</div>
+
+<h2 id="frame">3. One frame</h2>
+<p>The main loop runs once per frame. Game logic only sets flags; nothing is drawn until <code>render</code>, and the frame is shown in one step at the very end. Click a stage.</p>
+<div class="widget">
+<div class="steps" id="framesteps"></div>
+<div class="out" id="frameout" style="margin-top:10px"></div>
+</div>
+<pre>main:   lda demo
+        beq m_play
+        ...                     <span class="c">; demo: the autopilot supplies the input</span>
+m_play: jsr read_input
+m_go:   jsr move_bee
+        jsr update_enemies
+        jsr check_cell
+        jsr tick_sun
+        inc frame
+        jsr game_music
+        jsr render
+        lda dead
+        bne do_death
+        lda daydone
+        bne do_daydone
+        jmp main</pre>
+
+<h2 id="colour">4. Hi-res colour</h2>
+<p>The hi-res screen is 280 × 192 pixels. Each byte holds 7 pixels (bit 0 is the leftmost) and bit 7 picks one of two palettes for that byte. A lit pixel standing alone is violet or blue on an even column and green or orange on an odd one. Two lit pixels side by side make white.</p>
+<div class="widget">
+<div class="t">Toggle bits in two neighbouring screen bytes</div>
+<div class="row"><div id="colbits"></div></div>
+<canvas id="colcv" width="560" height="60"></canvas>
+<div class="row">
+<button id="colL">◀ shift 1 pixel</button><button id="colR">shift 1 pixel ▶</button>
+<button id="colR2">shift 2 pixels ▶</button><button id="colReset">reset</button>
+</div>
+<div class="note" id="colnote"></div>
+</div>
+<p>Shifting by one pixel turns green into violet. Shifting by two keeps every colour. So anything that moves on this screen moves in steps of 2 pixels, and that rule drives the design of both the sprites and the scrolling.</p>
+<p>One more consequence: a byte is 7 pixels wide, an odd number. The same picture needs different bits in an even byte column than in an odd one. That is why every background tile is stored twice.</p>
+
+<h2 id="flip">5. Page flipping</h2>
+<p>The Apple II has two hi-res pages in memory and a soft switch that chooses which one the video circuit shows. The game always draws on the hidden page, then flips. The player never sees a half-drawn frame.</p>
+<div class="widget">
+<div class="row" id="flipboxes"></div>
+<div class="row"><button id="flipstep">Step</button><span class="note" id="flipnote"></span></div>
+</div>
+<pre>r_flip: lda page                <span class="c">; flip</span>
+        bne r_p2
+        bit LOWSCR              <span class="c">; show page 1 ...</span>
+        lda #1
+        jmp set_page            <span class="c">; ... and draw on page 2 next</span>
+r_p2:   bit HISCR
+        lda #0
+        jmp set_page</pre>
+<p>The catch: each page holds the picture from <i>two</i> frames ago, not the last one. Whatever cleans up old sprites has to remember what was drawn on each page separately. See the <a href="#occ">occupancy map</a>.</p>
+<p>Page 2 sits exactly $2000 above page 1, so one table of line addresses serves both. <code>pagex</code> is $00 or $60 and is exclusive-ORed into the high byte ($20 EOR $60 = $40).</p>
+
+<h2 id="tilemap">6. The tile map</h2>
+<p>The meadow is not stored as a picture. It is a grid of <b>tile numbers</b>, 256 columns by 20 rows, one byte per cell; each number says which 7 × 8 pixel tile is drawn there (0 = empty sky). Everything else in the game reads this grid: the renderer to draw, the collision code to ask "what is the bee over?", the demo to find flowers.</p>
+<h3>Where a cell lives in memory</h3>
+<p>The map starts at $0800 and is stored row by row, and each row is exactly 256 bytes, one memory page. That choice is what makes the addressing cheap:</p>
+<pre>address of cell (column, row)  =  $0800 + row × 256 + column
+
+        high byte  =  $08 + row         <span class="c">; which page = which row</span>
+        low byte   =  column            <span class="c">; position in the page = column</span></pre>
+<p>There is no multiplication. A 6502 pointer is two bytes in zero page, so "go to row 13" is: put $08 + 13 in the pointer's high byte, 0 in its low byte. The column then goes in the Y register, and <code>lda (ptr),y</code> fetches the cell. In essence this is what <code>tile_at</code> does, and it is why the map is 256 wide and not, say, 240:</p>
+<pre>        lda trow                <span class="c">; map row, 0-19</span>
+        clc
+        adc #>MAP               <span class="c">; + $08: the row's page</span>
+        sta ptr+1
+        lda #0
+        sta ptr
+        ldy tcw                 <span class="c">; map column, 0-255</span>
+        lda (ptr),y             <span class="c">; A = tile number in that cell</span></pre>
+<div class="widget">
+<div class="t">Click a cell of this real meadow to see its address and its tile</div>
+<canvas id="tmcv" width="784" height="320" style="cursor:crosshair"></canvas>
+<div class="row"><label class="note">scroll <input type="range" id="tmscroll" min="0" max="16" value="0"> <span id="tmsv"></span></label><span class="note">white frame: the 40 columns on screen. The first 56 of the 256 map columns are shown.</span></div>
+<div class="row" style="align-items:flex-start"><canvas id="tmtile" width="112" height="128"></canvas><div class="kv" id="tminfo" style="flex:1;min-width:300px"></div></div>
+</div>
+<h3>From a tile number to pixels</h3>
+<p>A common way to store tiles is one after another, 8 bytes each, so a tile's data is at <code>tiles + number × 8</code>; the blitter computes that offset, points at it and copies 8 bytes. That costs a multiply and a pointer set-up for every tile drawn.</p>
+<p>Honey Run turns the layout sideways. There are eight tables, <code>tl0</code> to <code>tl7</code>, one per pixel line; <code>tl3</code> holds line 3 of every tile. The tile number itself is the index:</p>
+<pre>        <span class="c">; X = tile number, Y = byte column on screen,</span>
+        <span class="c">; ln0-ln7 = addresses of the 8 screen lines of this row</span>
+blit0:  lda tl0,x               <span class="c">; line 0 of tile X ...</span>
+        sta (ln0),y             <span class="c">; ... to the screen</span>
+        lda tl1,x
+        sta (ln1),y
+        ...                     <span class="c">; 8 lines, no loop, no offsets to compute</span></pre>
+<table>
+<tr><th></th><th>Tiles stored one after another</th><th>One table per line (this game)</th></tr>
+<tr><td>Find a tile's data</td><td>tiles + number × 8 (shifts and a 16-bit add)</td><td>nothing: the number is the index</td></tr>
+<tr><td>Copy one line</td><td><code>lda (src),y / sta (dst),y</code>, then move both on</td><td><code>lda tl<i>n</i>,x / sta (ln<i>n</i>),y</code></td></tr>
+<tr><td>Limit</td><td>any number of tiles</td><td>256 tiles (one byte indexes them); 150 are used</td></tr>
+</table>
+<h3>From the map to the screen</h3>
+<p>The playfield is 40 cells wide and starts at screen line 16. With the view at map column <code>scroll</code>, screen cell <i>c</i> of row <i>r</i> shows map cell (<code>scroll</code> + <i>c</i>, <i>r</i>), and its 8 lines are screen lines 16 + <i>r</i> × 8 + 0…7, byte column <i>c</i>.</p>
+<p>The renderer uses the same row pointer, with one twist: it puts <code>scroll</code> in the pointer's <i>low</i> byte. The pointer then already points at the leftmost visible cell, so Y can be the screen cell (0–39) and serve both as map index and as screen byte column:</p>
+<pre>        lda scroll
+        sta mrow                <span class="c">; low byte: first map column in view</span>
+        lda row
+        adc #>MAP
+        sta mrow+1              <span class="c">; high byte: the row's page</span>
+        ...
+        lda (mrow),y            <span class="c">; tile in screen cell Y</span>
+        tax
+        jmp blit0               <span class="c">; draws tile X at byte column Y (simplified:</span>
+                                <span class="c">; section 8 has the full row loop)</span></pre>
+<p>(At the right end of the map, <code>scroll</code> + Y would pass 255 and wrap; the view stops at <code>scroll</code> = 216 so that it never does.)</p>
+<h3>Tile numbers have structure</h3>
+<ul>
+<li><b>Pairs.</b> Every tile exists twice: number 2<i>k</i> is the art as drawn in an even map column, 2<i>k</i>+1 in an odd one, because hi-res colour depends on column parity (section 4). The right one is chosen when the map is built, not when it is drawn.</li>
+<li><b>Objects are runs of numbers.</b> A cloud is 4 × 2 cells; its tiles are consecutive, left to right, top to bottom. <code>stamp</code> writes such a block into the map: cell (<i>tx</i>, <i>ty</i>) of an object whose first number is <i>F</i> gets <i>F</i> + 2 × (<i>ty</i> × width + <i>tx</i>) + (column &amp; 1).</li>
+<li><b>Kinds are ranges.</b> The numbers are ordered so that collision needs only compares: below <code>T_BLOSSOM</code> harmless, then blossoms, then <code>T_TRAP</code> (deadly), <code>T_HIVE</code>, and from <code>T_SOLID</code> up trees that block (section 11).</li>
+</ul>
+<pre>st_col: tya                     <span class="c">; Y = map column</span>
+        and #1                  <span class="c">; odd column? use the odd version</span>
+        ora stile               <span class="c">; tile number (even)</span>
+        sta (ptr),y             <span class="c">; into the map</span>
+        lda stile
+        clc
+        adc #2                  <span class="c">; next tile of the object</span>
+        sta stile
+        iny</pre>
+<h3>From a pixel to a cell</h3>
+<p>Going the other way (which cell is the bee over?) needs a divide: column = world x ÷ 7, row = (screen line − 16) ÷ 8. The row is three shifts. Dividing a 16-bit x by 7 would be slow, so <code>tile_at</code> first subtracts the world x of the left edge of the view, which leaves a number under 280, and looks the answer up in a table (section 11).</p>
+
+<h2 id="scroll">7. Scrolling</h2>
+<p>The meadow is a map of 256 × 20 tiles, each 7 pixels (one screen byte) wide and 8 lines high. The simplest scroll moves one whole tile at a time: 7 pixels, a visible jerk. A 1-pixel scroll would change every colour. The game uses a middle path: <b>three view positions in every 14 pixels, at offsets 0, 4 and 8</b>. Steps are 4, 4 and 6 pixels, all even, so colours hold.</p>
+<div class="widget">
+<div class="t">Step the view and watch tiles cross the byte boundaries</div>
+<canvas id="scv" width="760" height="150"></canvas>
+<div class="row"><button id="sL">◀ step left</button><button id="sR">step right ▶</button><span class="note">orange lines: screen byte boundaries (fixed). Coloured blocks: map tiles (moving).</span></div>
+<div class="kv" id="sinfo"></div>
+</div>
+<p>At phase 0 every tile lines up with a screen byte. At phase 1 the picture is 4 pixels further left, so each tile's first 4 pixels fall into the byte on its left. At phase 2 the view has passed a whole tile plus 1 pixel. Shifting bits on a 6502 is slow (one bit per instruction), so the game never shifts: <code>gfx.py</code> stores each tile already split for both in-between positions.</p>
+<table>
+<tr><th>Table</th><th>Contents (for tile id X, line n)</th></tr>
+<tr><td><code>tl<i>n</i></code></td><td>the tile as it is (phase 0)</td></tr>
+<tr><td><code>tr4_<i>n</i></code>, <code>tr1_<i>n</i></code></td><td>the part that stays in the tile's own byte, shifted 4 or 1</td></tr>
+<tr><td><code>tq4_<i>n</i></code>, <code>tq1_<i>n</i></code></td><td>the part that spills into the byte on its left</td></tr>
+<tr><td><code>tf4</code>, <code>tf1</code></td><td>1 if the tile spills anything at all</td></tr>
+</table>
+<pre>step_right:                     <span class="c">; A = pixels moved (0: at the end)</span>
+        lda scroll
+        cmp #216
+        bcs st_none
+        ldx phase
+        inx
+        cpx #3
+        bne sr_1
+        ldx #0
+sr_1:   stx phase
+        cpx #1                  <span class="c">; 0 -> 1: same map column</span>
+        beq sr_px
+        inc scroll              <span class="c">; 1 -> 2 and 2 -> 0: next column</span>
+        ...
+sr_px:  clc
+        lda scrpx
+        adc stepsz,x            <span class="c">; 6, 4, 4</span>
+        sta scrpx
+        ...
+stepsz: .byte 6,4,4</pre>
+<p>Because the view only moves by even amounts, a map column always lands on pixels of the same parity. The even or odd version of a tile is therefore chosen once, when the map is built (<code>stamp</code>), not every frame.</p>
+
+<h2 id="rows">8. Drawing a row</h2>
+<p>With tiles straddling two bytes, a screen byte can hold the right part of one tile and the left part of its neighbour. The obvious way is to read the screen, OR in the new bits and write back, which is slow. Instead each row is drawn <b>right to left</b>, and the part of a tile that spills left is carried in eight zero-page bytes (<code>pd0</code>–<code>pd7</code>, one per line) until the next cell is written. Every byte is written exactly once and never read.</p>
+<div class="widget">
+<div class="t">Step through one line of one row</div>
+<div class="row">Scroll phase:
+<button data-ph="0" class="rph">0 (no shift)</button><button data-ph="1" class="rph on">1 (shift 4)</button><button data-ph="2" class="rph">2 (shift 1)</button>
+<button id="rstep">Step</button><button id="rrun">Run</button><button id="rreset">Reset</button></div>
+<canvas id="rcv" width="760" height="210"></canvas>
+<div class="out" id="rout"></div>
+</div>
+<p>The four things that can happen to a cell:</p>
+<table>
+<tr><th>Map has a tile?</th><th>Spill coming in?</th><th>Action</th><th>Cost (cycles)</th></tr>
+<tr><td>no</td><td>no</td><td>skip, unless the occupancy flag is set, then blank it</td><td>15 / 76</td></tr>
+<tr><td>yes</td><td>no</td><td>blitter A: store the tile's own part, remember its spill</td><td>about 150 (90 if it spills nothing)</td></tr>
+<tr><td>yes</td><td>yes</td><td>blitter B: the same, ORing in the carried spill</td><td>about 175 (115 if it spills nothing)</td></tr>
+<tr><td>no</td><td>yes</td><td>store the carried spill alone</td><td>about 75</td></tr>
+</table>
+<p>The scan for "does this cell need anything" is the hottest loop in the program (about 700 passes a frame). Before a row is scanned at all, two small tables are consulted: <code>rowcnt</code> (how many tiles the 41 map columns in view hold on this row, kept up to date as the view moves) and <code>rowdirty</code> (was anything drawn on this row of this page). If both are zero the whole row is skipped. Its two operands are rewritten for each row, because absolute,Y addressing is a cycle faster than going through a zero-page pointer:</p>
+<pre>r_scan:
+rm1:    lda MAP,y               <span class="c">; (operands patched for each row)</span>
+ro1:    ora OCCA,y              <span class="c">; tile here, or something left over?</span>
+        bne r_work
+        dey
+        bpl r_scan</pre>
+<p>The blitters are generated code, unrolled over the 8 lines of a row. This is blitter B for a 4-pixel shift (from <code>build/gen_data.s</code>); X is the tile id and Y the screen cell:</p>
+<pre>blitb_4:
+        lda tf4,x               <span class="c">; does this tile spill at all?</span>
+        beq blitb_4n            <span class="c">; no: a shorter copy, then back to scanning</span>
+        lda tr4_0,x             <span class="c">; this tile's own part, line 0</span>
+        ora pd0                 <span class="c">; plus what the tile on the right spilled</span>
+        sta (ln0),y             <span class="c">; one write to the screen</span>
+        lda tq4_0,x             <span class="c">; this tile's spill ...</span>
+        sta pd0                 <span class="c">; ... carried to the next cell</span>
+        lda tr4_1,x
+        ...                     <span class="c">; (8 lines)</span>
+        jmp r_pnext             <span class="c">; on to the cell that takes the spill</span></pre>
+<p>The eight line addresses <code>ln0</code>–<code>ln7</code> are set once per row. Hi-res lines are scattered around memory, but within one 8-line row they are exactly $0400 apart, so only one table lookup is needed.</p>
+
+<h2 id="occ">9. Occupancy map</h2>
+<p>If the renderer only writes cells that hold tiles, how do old sprites and scrolled-away tiles get erased? An earlier version cleared whole rows first, which cost more than half the frame. Now there is one byte per screen cell and per page (2 × 20 × 40 = 1,600 bytes) that says "something was drawn here".</p>
+<ul>
+<li>A tile or a spill written to a cell sets its flag.</li>
+<li>A sprite sets the flag of every cell it touches.</li>
+<li>When the row scan finds a flag but no tile, it blanks the cell and clears the flag.</li>
+</ul>
+<p>Because the flags belong to a page, they are still right two frames later when that page is drawn again, whatever the scroll position is by then. The demo in section 8 shows it: cell 2 starts with stale content and a set flag.</p>
+<p>The flags live in memory nothing else needs: $0400–$07FF (the text screen's memory, free because the text screen is never shown), $1C00–$1CFF and $1E00–$1FFF. Each 40-byte row sits inside one 256-byte page, six rows to a page. That matters because the 6502 takes an extra cycle whenever an indexed read crosses a page boundary, and the scan loop reads a flag for every cell.</p>
+<p>The same rule shapes the tile tables. Each is 150 bytes and is read with <code>lda table,x</code> about 2,000 times a frame, so <code>gfx.py</code> places them at the very start of the program, one per page, and fills the rest of each page with sprite images. The jumps from the row scan into the blitters are ordinary <code>jmp</code> instructions whose targets are rewritten once per frame for the scroll position, which is 2 cycles quicker than an indirect jump.</p>
+
+<h2 id="sprites">10. Sprites</h2>
+<p>The bee and the enemies are drawn over the background through a mask. Each image is stored <b>seven times</b>, shifted right by 0, 2, 4 … 12 pixels inside a block of whole bytes. Drawing at any even x is then a matter of choosing a byte column and a copy. Byte columns and lines that are transparent in a copy are not stored or drawn; small tables give each copy's first column and width.</p>
+<div class="widget">
+<div class="t">Move the bee: which byte column, which copy?</div>
+<div class="row"><input type="range" id="spx" min="0" max="56" step="2" value="10" style="width:320px"> <span id="spxv"></span></div>
+<canvas id="spcv" width="700" height="150"></canvas>
+<div class="kv" id="spinfo"></div>
+</div>
+<pre>draw_sprite:
+        lda sprpx+1             <span class="c">; x / 2 (x is 9 bits)</span>
+        lsr
+        lda sprpx
+        ror
+        tay
+        lda base2,y             <span class="c">; table: 2 * (x / 14) = byte column</span>
+        ...
+        lda mod7,y              <span class="c">; table: (x / 2) mod 7 = which copy</span>
+        ...
+ds_byte:
+        lda (sptr),y            <span class="c">; what is on screen</span>
+        and (mptr),y            <span class="c">; keep it where the mask says so</span>
+        ora (dptr),y            <span class="c">; add the sprite</span>
+        sta (sptr),y
+        iny
+        cpy c1
+        bne ds_byte</pre>
+<p>Dividing by 7 or 14 has no fast form on a 6502, so <code>base2</code>, <code>mod7</code> and <code>pxdiv7</code> are 160-entry lookup tables. Sprite x is passed with 28 added, so a sprite sliding off the left edge still has a positive x; the bytes off screen are skipped by the clip limits <code>c0</code> and <code>c1</code>.</p>
+
+<h2 id="collision">11. Collision</h2>
+<p>There are two kinds, and neither looks at pixels.</p>
+<h3>The bee against the meadow</h3>
+<p>One point in the middle of the bee (x + 7, y + 5) is looked up in the tile map. Tile ids are grouped by kind, so a few compares decide what it is. A move that would put that point in a solid tile is simply not made.</p>
+<h3>Enemies against the bee</h3>
+<p>Two box tests. Each is a subtract, an add and a single unsigned compare, which checks both ends of a range at once.</p>
+<div class="widget">
+<div class="t">Drag the bee (or use the arrow keys after clicking the picture)</div>
+<canvas id="ccv" width="700" height="330" tabindex="0" style="cursor:grab"></canvas>
+<div class="kv" id="cinfo"></div>
+</div>
+<pre>check_cell:
+        ...                     <span class="c">; tmp = bee x + 7, A = bee y + 5</span>
+        jsr tile_at
+        cmp #T_BLOSSOM          <span class="c">; 38</span>
+        bcc cc_none             <span class="c">; scenery</span>
+        cmp #T_TRAP             <span class="c">; 70</span>
+        bcc cc_blossom
+        cmp #T_HIVE             <span class="c">; 78</span>
+        bcc cc_trap
+        cmp #T_SOLID            <span class="c">; 110</span>
+        bcc cc_hive</pre>
+<pre>me_coll:
+        ...                     <span class="c">; tmp = enemy x - bee x (16 bit)</span>
+        adc cw_off,y            <span class="c">; + offset for this enemy type</span>
+        ...
+        lda tmp
+        beq me_nohit
+        cmp cw_lim,y            <span class="c">; 0 &lt; value &lt; limit ?</span>
+        bcs me_nohit
+        sec
+        lda EY,x
+        sbc by
+        clc
+        adc #7
+        cmp #15                 <span class="c">; tops within 7 lines of each other ?</span>
+        bcs me_nohit
+        lda #1
+        sta dead
+cw_off: .byte 0,18,11,11        <span class="c">; -, bird, wasp, spider</span>
+cw_lim: .byte 0,29,22,22</pre>
+<p><code>tile_at</code> avoids a 16-bit division by 7: it first subtracts <code>scroll7</code> (the world x of the left map column on screen), which leaves a small number, then uses the <code>pxdiv7</code> table and adds <code>scroll</code> back.</p>
+
+<h2 id="camera">12. Camera</h2>
+<p>The view follows the bee but looks ahead: facing right the bee sits left of centre, facing left it sits right of centre. Outside its band the view moves one scroll position per frame. After a turn-round the bee is far outside the band, and the view moves two positions per frame until it catches up.</p>
+<div class="widget">
+<div class="row">Facing: <button id="camR" class="on">right</button><button id="camL">left</button>
+<input type="range" id="camx" min="0" max="266" value="105" style="width:300px"> <span id="camxv"></span></div>
+<canvas id="camcv" width="700" height="70"></canvas>
+<div class="out" id="camout"></div>
+</div>
+<p>The bee flies 4 pixels a frame and the view steps 4, 4, 6. On a 6-pixel step the bee is given 2 extra pixels (<code>try_x</code> with A = 2), so it stands still on screen while cruising instead of drifting back and forth.</p>
+
+<h2 id="input">13. Input</h2>
+<p>The Apple II keyboard reports one thing: the code of the last key pressed, with a flag that stays set until the program clears it. It cannot report two keys at once, or a release. The controls are built around that:</p>
+<ul>
+<li>Left and right <b>set</b> a direction that lasts until another is set or Space is pressed.</li>
+<li>Up and down give a short hop (<code>vimp</code> counts its frames). Left/right and up/down are separate, which is how diagonals work.</li>
+<li>The Apple IIe added one bit: "some key is down". The game tests for it on the title page (<code>akd</code>). Where it exists, holding up or down keeps the hop going.</li>
+</ul>
+<p>A joystick is two variable resistors. Reading one means starting a timer and counting how long a bit stays set. Both axes are counted in one fixed-length loop so that the frame time does not depend on where the stick is.</p>
+
+<h2 id="world">14. World and rules</h2>
+<p>Each day <code>gen_world</code> builds a new meadow from random numbers: grass, the hive at the left, then a string of trees, flytraps and flowers with gaps of 1–4 columns, then clouds. Flowers are also entered in a small table (column, row, nectar left) so the game knows which one the bee is over.</p>
+<table>
+<tr><th>Tile ids</th><th>Kind</th><th>Effect on the bee</th></tr>
+<tr><td>2–37</td><td>grass, stems, clouds, closed buds</td><td>none</td></tr>
+<tr><td>38–69</td><td>blossoms (white, violet, orange, blue)</td><td>one unit of nectar every 5th frame, +10 points; the flower is redrawn as the kind that holds what is left (blue 4, orange 3, violet 2, white 1), then as a bud</td></tr>
+<tr><td>70–77</td><td>flytrap</td><td>lose a bee</td></tr>
+<tr><td>78–109</td><td>hive</td><td>bank one unit every 4th frame, +20 points</td></tr>
+<tr><td>110+</td><td>tree trunk and canopy</td><td>solid</td></tr>
+</table>
+<p>Difficulty is one number, <code>level = day + skill − 1</code> (at most 7). It sets the gap between enemies (40 − 4 × level frames, plus 0–15), the bird speed (5 + level / 2 pixels per frame), and whether wasps and flytraps appear (level 2 and up). Skill also sets the number of bees, the first quota and the length of the day.</p>
+<p>The score is kept in decimal (BCD) so it can be printed without a division: the 6502's decimal mode makes <code>adc</code> carry at 10 instead of 16.</p>
+
+<h3>Sparks</h3>
+<p>When the bee is caught, six sparks fly out from where it was while it tumbles (<code>src/sparks.s</code>). They are the only things drawn without a stored image: each is a 4 × 3 pixel block plotted from two small bit-pattern tables, moved by a fixed speed plus a growing fall. A spark is orange only over empty sky; over a flower or stem it is drawn white, because a screen byte has a single palette bit. Nothing erases them: each marks the cells it touches in the occupancy map, and the renderer blanks those cells the next time it draws that page.</p>
+
+<h2 id="sound">15. Sound</h2>
+<p>The speaker is a single bit. Touching address $C030 moves the cone once; a tone is made by touching it at regular intervals. There is no timer chip, so the interval is a delay loop and the CPU can do nothing else while a note sounds.</p>
+<pre>tone:   ldy sndon               <span class="c">; A = pitch, X = half cycles</span>
+        beq tn_r
+        sta tonep
+tn_l:   bit SPKR                <span class="c">; click</span>
+        ldy tonep
+tn_d:   dey                     <span class="c">; wait 5 cycles per count</span>
+        bne tn_d
+        dex
+        bne tn_l
+tn_r:   rts</pre>
+<p>One pass takes 5 × pitch + 11 cycles. <code>tools/sound.py</code> turns note names into pitch values and lengths.</p>
+<div class="widget">
+<div class="t">Pick a note</div>
+<div class="row" id="notes"></div>
+<div class="kv" id="noteinfo"></div>
+<div class="row"><button id="playtitle">Play the title tune</button><button id="stopsnd">Stop</button><span class="note">Played by your browser as a square wave at the frequencies the Apple II would produce.</span></div>
+</div>
+<p>The title tune and the jingles stop the action while they play. The in-game tune cannot, so it is one very short note (4,000 cycles, a 250th of a second) every fourth frame.</p>
+
+<h2 id="demo">16. Title and demo</h2>
+<p>The title page reuses the game's own renderer: it generates a meadow, blanks the top 12 rows of the map and the trees, and draws one frame. The big lettering is a bitmap made by <code>gfx.py</code> from the 7 × 8 font, three times larger.</p>
+<p>If the tune plays twice with no key pressed, the game starts with <code>demo = 1</code>. The only difference is where the bee's speed comes from: <code>demo_ai</code> instead of <code>read_input</code>.</p>
+<div class="widget">
+<div class="t">The autopilot, every frame</div>
+<div class="steps" id="demosteps"></div>
+<div class="out" id="demoout" style="margin-top:10px"></div>
+</div>
+
+<h2 id="boot">17. Disk and boot</h2>
+<p><code>honeyrun.dsk</code> has no DOS. The Disk II controller's ROM loads track 0, sector 0 to $0800 and jumps to it. That one sector is the whole loader: it reuses the ROM's own sector-read routine, pointing it at $6000 onwards, and steps the drive head from track to track itself by switching the stepper motor's four coils in turn.</p>
+<pre>b_next: lda $27                 <span class="c">; page the ROM will load next</span>
+        cmp #&gt;LOADEND
+        bcs b_done              <span class="c">; all loaded: start the game</span>
+        jsr b_half              <span class="c">; step in one track (two half steps)</span>
+        jsr b_half
+        inc $41                 <span class="c">; track the ROM should look for</span>
+        lda #0
+        sta $3D                 <span class="c">; from sector 0</span>
+b_read: ldx $2B
+b_jmp:  jmp $C65C               <span class="c">; the ROM's read routine (slot 6)</span>
+b_done: jmp LOAD</pre>
+<p>The program is 82 sectors, the first six tracks of the disk. <code>build.py</code> lays the sectors out in the physical order the ROM reads them.</p>
+
+<h2 id="build">18. Build and tests</h2>
+<div class="widget">
+<div class="steps" id="buildsteps"></div>
+<div class="out" id="buildout" style="margin-top:10px"></div>
+</div>
+<p>The tests run the real program in a small 6502 simulator and script the input. They cover gathering and banking, finishing a day, dying and game over, the joystick, the keys, the skill settings, the title and demo, trees, flytraps, sunset, the daylight bonus, pause, the fixed bugs (a spider thread left behind, being caught on the frame the hive fills, meadows short of nectar), and a flight out and back with every frame compared pixel for pixel against a picture built in Python from the tile map (everything except a box around the bee). The simulator counts cycles as the real chip does, including the extra cycle when indexing or a branch crosses a page, and one test fails if the three scroll positions drift more than 1.5% apart in frame time. Another checks that no hot table or occupancy row crosses a page.</p>
+
+<h2 id="modern">19. Modern ideas</h2>
+<p>What has changed since the 1980s is mostly not the 6502 code itself but everything around it. Ideas already used here, and ones that could still be applied:</p>
+<table>
+<tr><th>Idea</th><th>Status</th><th>What it buys</th></tr>
+<tr><td>Build-time generation: art, shifted copies, lookup tables and unrolled code produced by scripts</td><td>used</td><td>The 6502 only copies. In 1983 this meant hand-typed tables or a slow on-machine tool.</td></tr>
+<tr><td>Automated tests on a simulator, with pixel-exact reference renders and cycle counts</td><td>used</td><td>The renderer was rewritten twice with confidence; frame cost is measured, not guessed.</td></tr>
+<tr><td>Change tracking (occupancy map) instead of clear-and-redraw</td><td>used</td><td>Removed the single largest cost in the frame.</td></tr>
+<tr><td>Profiling in the simulator: cycles charged to each routine</td><td>used</td><td>Found that rows with nothing on them, tiles that spill nothing and transparent sprite columns were all being paid for; removing them, and keeping hot tables from crossing page boundaries, took a scrolling frame from about 53,200 to 46,000 cycles.</td></tr>
+<tr><td>Skip tiles that are already on the page</td><td>not worth it</td><td>It only helps when the view is still, and those frames are not the ones that set the pace.</td></tr>
+<tr><td>Compiled sprites</td><td>possible</td><td>Turn each sprite copy into straight-line code (<code>lda #.. / sta ..</code>) with no loop or mask lookups: roughly twice as fast, at a large cost in memory.</td></tr>
+<tr><td>Modern compression (LZ4, ZX0)</td><td>possible</td><td>Art and tables unpack at start-up. Helps disk space and load time; RAM is still the limit while playing.</td></tr>
+<tr><td>The 16K "language card" RAM</td><td>possible</td><td>Most II+ machines have it. It would hold shifted tiles for all seven positions, giving a true 2-pixel scroll.</td></tr>
+<tr><td>Sync to the video beam</td><td>possible</td><td>The II+ has no vertical-blank signal, but a known trick reads leftover video data from the bus to find the beam. Flips would never tear.</td></tr>
+<tr><td>Search-based code optimisation</td><td>possible</td><td>Tools that try every short instruction sequence can shave cycles off inner loops that are hard to improve by hand.</td></tr>
+<tr><td>Better pseudo-random numbers, constraint-based level generation</td><td>possible</td><td>Fairer, more varied meadows: guarantee enough nectar within reach, pace the hazards.</td></tr>
+</table>
+<p>The honest limit is the hardware: at 1 MHz with a one-bit speaker, no algorithm makes the game run at 60 frames a second or play music in the background.</p>
+
+</main>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+/* ---------- generic click-through lists ---------- */
+function stepList(boxId, outId, items){
+  const box = $(boxId), out = $(outId);
+  items.forEach((it,i)=>{
+    const b = document.createElement('button'); b.textContent = (i+1)+'. '+it[0];
+    b.onclick = ()=>{ [...box.children].forEach(c=>c.classList.remove('on')); b.classList.add('on'); out.textContent = it[1]; };
+    box.appendChild(b); if(i===0) b.click();
+  });
+}
+stepList('framesteps','frameout',[
+ ['read_input','Reads the keyboard latch or times the joystick paddles and turns that into the bee\'s speed (bvx, bvy). In the demo, demo_ai does this instead.'],
+ ['move_bee','Applies the speed, one axis at a time. A move is refused at the world\'s edge or if the bee\'s middle would enter a solid tile. Then moves the camera (the scroll position).'],
+ ['update_enemies','Counts down to the next enemy and starts one if a slot is free. Moves every enemy, drops those far off screen, and tests each against the bee. A hit only sets the "dead" flag.'],
+ ['check_cell','Looks up the tile under the bee. Flower: take nectar. Hive: bank it and score. Flytrap: set "dead". Sets "daydone" when the quota is reached.'],
+ ['tick_sun','Counts frames and lowers the sun. At zero the bee is lost.'],
+ ['game_music','On every fourth frame plays one 4,000-cycle note of the in-game tune.'],
+ ['render','Draws the hidden page: erase old spider threads, 20 rows of background right to left, enemies, the bee. Then flips pages with one soft-switch access.'],
+ ['dead? daydone?','Only now, with the frame shown, are the flags acted on: the death tumble, or the day-complete bonus and the next day.'],
+]);
+stepList('demosteps','demoout',[
+ ['choose a target','If already heading home, or carrying 6 or more, or no flower has nectar: the target is a point over the hive. Otherwise it is the head of the first flower in the table that still has nectar (the table is in left-to-right order).'],
+ ['far away sideways?','If the target is 4 or more pixels away in x: fly towards it at full speed, and climb while below line 44, which is above every tree top.'],
+ ['above it?','If within 4 pixels in x: stop sideways and move down or up until within 2 lines of the target\'s height.'],
+ ['wait','Hovering on a flower or the hive, the normal rules do the rest: nectar is taken or banked. When the flower empties, step 1 picks the next one. When the load reaches zero at the hive, "heading home" is cleared.'],
+]);
+stepList('buildsteps','buildout',[
+ ['gfx.py','Converts the text art to hi-res bytes: two versions of every tile (even and odd column), their shifted parts, seven shifted copies of every sprite with masks, the font, the logo. Also writes lookup tables and the unrolled cell blitters. Output: build/gen_equ.s and build/gen_data.s.'],
+ ['sound.py','Turns note names into delay values and tune tables, included in gen_data.s.'],
+ ['asm6502.py','Assembles src/bee.s (which includes the generated files) to build/honeyrun.bin, loaded at $6000, and writes a symbol file for the tests.'],
+ ['boot.s','Assembled with the program\'s end address, so the loader knows when to stop.'],
+ ['build.py','Writes honeyrun.dsk: the boot sector at track 0 sector 0, then the program, one page per sector, in the order the drive reads them.'],
+ ['test_game.py','Loads honeyrun.bin into the 6502 simulator in emu.py and runs the scripted checks.'],
+]);
+
+/* ---------- memory map ---------- */
+const MEM = [
+ ['$0000-$008F','Zero page','#8e6bbf','About 140 bytes of variables. Zero-page addresses are one byte long, so instructions that use them are shorter and faster; pointers for indirect addressing must live here.'],
+ ['$0100-$01FF','Stack','#888','The 6502 stack. The game uses only a few levels.'],
+ ['$0300-$038B','Enemy and row tables','#c2570c','Six enemy slots as parallel arrays (type, x low, x high, y, x speed, y speed, timer), the records of spider threads drawn on each page, and two small tables that let the renderer skip rows with nothing on them.'],
+ ['$0400-$07FF','Occupancy maps','#1f6f8b','For each hi-res page, 20 rows of 40 flags: "something was drawn in this cell". This is the text screen\'s memory, free because the text screen is never shown. Six rows to a page, so that no row crosses a page boundary; the rest are at $1C00 and $1E00.'],
+ ['$0800-$1BFF','Tile map','#2e7d32','20 rows of 256 tiles, one memory page per row, so a tile is at $0800 + row * 256 + column. The boot sector also loads here first; the map overwrites it later.'],
+ ['$1C00-$1CFF','Occupancy maps (continued)','#1f6f8b','Six more rows of flags.'],
+ ['$1D00-$1DBF','Flower table','#b8860b','Up to 64 flowers: map column, map row, nectar left.'],
+ ['$1E00-$1FFF','Occupancy maps (continued)','#1f6f8b','The last twelve rows of flags.'],
+ ['$2000-$3FFF','Hi-res page 1','#444','7,680 bytes of picture (plus unused holes).'],
+ ['$4000-$5FFF','Hi-res page 2','#555','The second page, exactly $2000 above the first.'],
+ ['$6000-$89FB','Tile tables','#8e6bbf','build/gen_hot.s: a jump to the start, then the 42 tables the cell blitters index (tiles and their shifted parts), one per memory page, with sprite images filling the gaps.'],
+ ['$89FC-$9E0C','Program','#c2570c','The code in src/*.s.'],
+ ['$9E0D-$B032','Other tables and art','#8e6bbf','build/gen_data.s: line addresses, divide tables, the font, the remaining sprites, the cell blitters, the logo, notes and tunes.'],
+ ['$C000-$C0FF','Soft switches','#888','Hardware: keyboard, speaker, display mode, paddles, disk drive.'],
+ ['$D000-$FFFF','ROM','#666','Applesoft and the monitor. The game uses one routine (a delay, during boot).'],
+];
+(function(){
+  const bar=$('membar');
+  MEM.forEach((m,i)=>{
+    const d=document.createElement('div'); d.textContent=m[0]+'  '+m[1];
+    d.style.borderLeft='10px solid '+m[2];
+    d.onclick=()=>{[...bar.children].forEach(c=>c.classList.remove('sel')); d.classList.add('sel'); $('memtitle').textContent=m[0]+'  '+m[1]; $('memdesc').textContent=m[3];};
+    bar.appendChild(d); if(i===4) d.click();
+  });
+})();
+
+/* ---------- hi-res colour ---------- */
+function hgrColours(bits, pal){            // bits[x] 0/1, pal[byte] 0/1 -> css colours
+  return bits.map((b,x)=>{
+    if(!b) return '#000';
+    if(bits[x-1]||bits[x+1]) return '#fff';
+    const p = pal[Math.floor(x/7)];
+    return (x&1) ? (p?'#ff7a1a':'#2bd94a') : (p?'#2a8cff':'#c85cff');
+  });
+}
+(function(){
+  let bits, pal;
+  const reset=()=>{ bits=[0,1,0,1,0,0,0, 1,1,0,0,0,1,0]; pal=[0,0]; draw(); };
+  const box=$('colbits');
+  function draw(){
+    box.innerHTML='';
+    for(let by=0;by<2;by++){
+      const g=document.createElement('div'); g.className='bits'; g.style.marginRight='18px'; g.style.display='inline-flex';
+      for(let i=0;i<7;i++){ const d=document.createElement('div'); d.className='bit'+(bits[by*7+i]?' on':''); d.textContent=i; d.title='bit '+i;
+        d.onclick=()=>{bits[by*7+i]^=1;draw();}; g.appendChild(d);}
+      const p=document.createElement('div'); p.className='bit pal'+(pal[by]?' on':''); p.textContent='7'; p.title='palette bit';
+      p.onclick=()=>{pal[by]^=1;draw();}; g.appendChild(p);
+      box.appendChild(g);
+    }
+    const c=$('colcv').getContext('2d'); c.fillStyle='#000'; c.fillRect(0,0,560,60);
+    hgrColours(bits,pal).forEach((col,x)=>{ c.fillStyle=col; c.fillRect(x*40,0,40,60); });
+    c.strokeStyle='#ff9a4d'; c.lineWidth=2; c.beginPath(); c.moveTo(280,0); c.lineTo(280,60); c.stroke();
+    const hex=[0,1].map(b=>'$'+(bits.slice(b*7,b*7+7).reduce((a,v,i)=>a|v<<i,0)|pal[b]<<7).toString(16).toUpperCase().padStart(2,'0'));
+    $('colnote').textContent='Bytes: '+hex.join(' ')+'.  Bit 0 is the leftmost pixel; bit 7 (outlined) is the palette bit: off = violet/green, on = blue/orange.';
+  }
+  $('colR').onclick=()=>{bits.unshift(0);bits.pop();draw();};
+  $('colL').onclick=()=>{bits.shift();bits.push(0);draw();};
+  $('colR2').onclick=()=>{bits.unshift(0,0);bits.length=14;draw();};
+  $('colReset').onclick=reset; reset();
+})();
+
+/* ---------- tile map explorer ---------- */
+(function(){
+  const COLS=56, ROWS=20, N=150;
+  const hex=h=>h.match(/../g).map(x=>parseInt(x,16));
+  const MAPD=hex("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e1112150000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000016191a1d000000000000000000000000000000000000000000000e111215000000000000000000000000000000000000000000000000000000000000000000000000000f101314000000000000000000000016191a1d0000000000000000000000000e11121500000000000000000000000000000000000000000017181b1c00000000000000000000000000000000000000000000000000000016191a1d000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004f5053540000000000000000000000000000002629000000000000000000000000000000000000000000000000000000000000000000000057585b5c0000000000000000000000000000002a2d00000000000000000000000026290000000000000000000000000000000000000000005f60636400000000000000000000000000000006090000002728000000000000002a2d00000000000000000000000000000000000000000067686b6c00000000000000262900000000000006090000002b2c000000000000000a0d000000000000000000000000002728000000000000006e7100000000000000002a2d00272800000006090000000708002629000000000609000000002629002728000000002b2c000000000000006e7100000000000000000609002b2c00000006090000000708002a2d000000000a0d000000002a2d002b2c000000000708000000000000006e7100000000000000000a0d00070800000006090000000708000609000000000609000000000609000708000000000708000000000002036e7104000003000300050609020b0c05040506090000020708050609000000030609000304030a0d020708000000040708030205"), TL=hex("0000000000000000000000000000000000000008282a2a2a00000004444555550000000020222a2a0000000010145455202020202020202040404040404040400202020202020202010101010101010120222a2a2820202040444554504040400202222a2a0a02020101115115050101000000000000707c000000000000707c00707c7e7f7f7f7f00707c7e7f7f7f7f000f3f7f7f7f7f7f000f3f7f7f7f7f7f0000000001010f3f0000000001010f3f7c7e7e7e7c7c00007c7e7e7e7c7c00007f7f7f7f7f7f00007f7f7f7f7f7f00007f7f7f7f7f7f00007f7f7f7f7f7f00003f7f7f7f3f3f00003f7f7f7f3f3f000000000000000000000000000000000000000000000000000000000000000000000020202020202020004050505040404000020202020202020001050505010101e0f0f6ef9fafa6a0e0f0f6efdfcfd6d08387b7fbfcfab2828387b7fbfdf9b585a6af9feff6f0e020d6cfdfeff6f0e040b2fafcfbb7878302b5f9fdfbb78783011454555575747475282a2a2a6a7a7a6a14155555571717570a2a2a2a2b2f2f2b55555454504020202a2a2a282820404055551515050102022a2a2a0a0a020101a0a8aaaaaacacaaad0d4d4d495d5d595828aaaaaaaa9a9aa85959595d4d5d5d4aaaaa8a020202020d4d4d4d040404040aaaa8a82020202029595958501010101c0c0c4d4d4d4f5f500a0a2aaa8e8eaea818191959595d7d70082a2aa8a8bababd4d4d4c4c0c02020e8a8aaa2a000404095959591818102028b8aaaa2820001010003065a5a6a6a2a0003052d353555540060302d2d2b2b2a0060505a565655152a2828202020202054545040404040402a0a0a020202020215150501010101010000a0a0a800fcaa0000c0d0d000fcd4fcaaaaaaaa00ffaafcd5d5d5d500ffd59faaaaaaaa00ffaa9fd5d5d5d500ffd5000082828a009faa0000818585009f95aaaaaa00ffaaaaaad4d4d500ffd5d5d5aaaaaa00ffaaaaaad5d5d500ffd5d5d5aaaaaa00ffaaaaaad5d5d500ffd5d5d5aaaaaa00ffaaaaaa9595d500ffd5d5d5aa00ffaaaaaaaa00d500ffd5d5d5d500aa009f8a82828200d5009f8585858500aa00fca8a0a0a000d500fcd0d0d0d000aa00ffaaaaaaaa00d500ffd5d5d5d500ffaaaaaaaa00f8a0ffd5d5d5d500f8d0878a8aaaaa00ffaa878595d5d500ffd5f0a8a8aaaa00ffaaf0d0d4d5d500ffd5ffaaaaaaaa008f82ffd5d5d5d5008f85a8a8a8a8a8a8a8a8d4d4c4d4d4d4c4d48a888a8a8a8a828a95959595949595950000000000202008000000000000405000000020202a2a0a000000405415555500282a2a282a2a2a0054555455555455002a2a22282a2a280115555555515455000000020a2a22280000010505515555000000000002020a0000000000010505202a2a22282a2a2854445054545154542a2a0a222a2a222815455555455155552a2a0a2a2a0a222a15555515455555452a2a2a2a2a0a2a2a55545515555515452a2a282a2a2a2a2a51545555545515550a22282a2a282a2a11151511145515142a2a28282020000054545410504000002a2a282a2a2a282051545555545554402a22282a2a2a2a0a51555551545555150a222a2a222a2a2855554551555555500a2a2a0a222a2a0255154555555515052a2a0a0a020200001515150505010000"), OBJ=[["GRASS", 2, 1, 1], ["GRASSB", 4, 1, 1], ["STEM", 6, 2, 1], ["STEMLEAF", 10, 2, 1], ["CLOUD", 14, 4, 2], ["BUD", 30, 2, 2], ["BLOSSOM", 38, 2, 2], ["BLOSSOM1", 46, 2, 2], ["BLOSSOM2", 54, 2, 2], ["BLOSSOM3", 62, 2, 2], ["TRAP", 70, 2, 2], ["HIVE", 78, 4, 4], ["TRUNK", 110, 2, 1], ["CANOPY", 114, 6, 3]];
+  const tile=(c,r)=>MAPD[r*COLS+c];
+  // as on a colour monitor: a dark pixel between two lit ones takes their colour
+  const hgrFill=(bits,pal)=>{ const one=hgrColours(bits,pal);
+    return one.map((col,x)=>(!bits[x]&&bits[x-1]&&bits[x+1]) ? one[x-1]==='#fff'?one[x+1]:one[x-1] : col); };
+  const H=(v,n)=>'$'+v.toString(16).toUpperCase().padStart(n,'0');
+  let sel={c:13,r:13}, scroll=0;
+  for(let r=0;r<ROWS&&sel.c==13;r++) for(let c=4;c<40;c++) if(tile(c,r)>=38&&tile(c,r)<70){sel={c,r};break;}
+  function name(id){
+    if(!id) return 'empty';
+    let o=OBJ[0]; for(const x of OBJ) if(x[1]<=id) o=x;
+    const off=id-o[1], part=off>>1, tx=part%o[2], ty=Math.floor(part/o[2]);
+    return 'T_'+o[0]+' + '+off+(o[2]*o[3]>1?'  (cell '+tx+','+ty+' of a '+o[2]+' × '+o[3]+' object':'  (')+(off&1?', odd-column version)':', even-column version)');
+  }
+  function drawRow(ctx,ids,y0,sc){
+    for(let l=0;l<8;l++){
+      const bits=[],pal=[];
+      ids.forEach(id=>{const b=TL[id*8+l]; pal.push(b>>7); for(let i=0;i<7;i++) bits.push(b>>i&1);});
+      hgrFill(bits,pal).forEach((col,x)=>{ if(col!=='#000'){ctx.fillStyle=col; ctx.fillRect(x*sc,(y0+l)*sc,sc,sc);} });
+    }
+  }
+  function draw(){
+    const cv=$('tmcv'), c=cv.getContext('2d'); c.fillStyle='#000'; c.fillRect(0,0,cv.width,cv.height);
+    for(let r=0;r<ROWS;r++) drawRow(c,Array.from({length:COLS},(_,i)=>tile(i,r)),r*8,2);
+    c.strokeStyle='rgba(255,255,255,.12)'; c.lineWidth=1; c.beginPath();
+    for(let i=0;i<=COLS;i++){c.moveTo(i*14+.5,0);c.lineTo(i*14+.5,320);} for(let r=0;r<=ROWS;r++){c.moveTo(0,r*16+.5);c.lineTo(784,r*16+.5);} c.stroke();
+    c.strokeStyle='#fff'; c.lineWidth=2; c.strokeRect(scroll*14+1,1,40*14-2,318);
+    c.strokeStyle='#ff9a4d'; c.strokeRect(sel.c*14,sel.r*16,14,16);
+    const id=tile(sel.c,sel.r), addr=0x800+sel.r*256+sel.c, cell=sel.c-scroll, y=16+sel.r*8;
+    const la=yy=>0x2000+(yy&7)*0x400+((yy>>3)&7)*0x80+(yy>>6)*0x28;
+    const t=$('tmtile').getContext('2d'); t.fillStyle='#000'; t.fillRect(0,0,112,128);
+    // colours depend on the column's parity, so draw it with a neighbour's worth of context
+    for(let l=0;l<8;l++){ const b=TL[id*8+l], bits=[]; for(let i=0;i<7;i++) bits.push(b>>i&1);
+      const odd=sel.c&1, full=odd?[0].concat(bits):bits, cols=hgrFill(full,odd?[b>>7,b>>7]:[b>>7]);
+      (odd?cols.slice(1):cols).forEach((col,x)=>{t.fillStyle=col; t.fillRect(x*16,l*16,16,16);}); }
+    $('tmsv').textContent=scroll;
+    $('tminfo').innerHTML=
+      '<span>map cell</span><span>column '+sel.c+', row '+sel.r+'</span>'+
+      '<span>address</span><span>$0800 + '+sel.r+' × 256 + '+sel.c+' = <b>'+H(addr,4)+'</b> &nbsp; (high byte $08 + '+sel.r+' = '+H(addr>>8,2)+', low byte = '+H(addr&255,2)+')</span>'+
+      '<span>tile number</span><span><b>'+id+'</b> &nbsp; '+name(id)+'</span>'+
+      '<span>its 8 lines</span><span>'+(id?Array.from({length:8},(_,l)=>'tl'+l+'['+id+'] = '+H(TL[id*8+l],2)).join(', '):'(nothing to draw)')+'</span>'+
+      '<span>on screen</span><span>'+(cell>=0&&cell<40?'cell '+sel.c+' − scroll '+scroll+' = byte column <b>'+cell+'</b>, lines '+y+'–'+(y+7)+'; the top line is at '+H(la(y),4)+' + '+cell+' = '+H(la(y)+cell,4)+' on page 1':'not in view at this scroll')+'</span>';
+  }
+  $('tmcv').onclick=e=>{ const r=e.target.getBoundingClientRect(); const k=784/r.width;
+    sel={c:Math.min(COLS-1,Math.floor((e.clientX-r.left)*k/14)), r:Math.min(ROWS-1,Math.floor((e.clientY-r.top)*k/16))}; draw(); };
+  $('tmscroll').oninput=e=>{scroll=+e.target.value; draw();};
+  draw();
+})();
+
+/* ---------- page flip ---------- */
+(function(){
+  let frame=2, drawing=1, phase=0, content=[1,2];   // content: frame number on each page
+  const box=$('flipboxes');
+  function draw(){
+    box.innerHTML='';
+    for(let p=0;p<2;p++){
+      const shown = (p!==drawing);
+      const d=document.createElement('div');
+      d.style.cssText='flex:1;min-width:200px;border:2px solid '+(shown?css('--good'):css('--accent'))+';border-radius:8px;padding:10px 12px';
+      d.innerHTML='<b>Page '+(p+1)+'</b> ($'+(p?'4000':'2000')+')<br>'+(shown?'<span class="ok">on screen</span>':'<span style="color:'+css('--accent')+';font-weight:700">hidden: being drawn</span>')+
+        '<br>holds frame '+content[p]+(p===drawing&&phase===1?' → drawing frame '+(frame+1):'');
+      box.appendChild(d);
+    }
+    $('flipnote').textContent = phase===0 ? 'Next: draw frame '+(frame+1)+' on the hidden page. Note that it still holds frame '+content[drawing]+', two frames old.' : 'Next: flip. One access to a soft switch swaps which page is shown.';
+  }
+  $('flipstep').onclick=()=>{ if(phase===0){phase=1;} else {frame++; content[drawing]=frame; drawing^=1; phase=0;} draw(); };
+  draw();
+})();
+
+/* ---------- scroll explorer ---------- */
+(function(){
+  let P=1;                                    // scroll position index
+  const S=9, VIEWB=10, X0=60;                 // scale, view width in bytes
+  const cols=['#2bd94a','#c85cff','#ff7a1a','#2a8cff','#e8e6df','#d4a017'];
+  function geo(){ const k=Math.floor(P/3), j=P%3; return {k,j,scroll:2*k+[0,0,1][j],shift:[0,4,1][j],px:14*k+[0,4,8][j]}; }
+  function draw(){
+    const g=geo(), c=$('scv').getContext('2d'); c.fillStyle='#000'; c.fillRect(0,0,760,150);
+    c.save(); c.beginPath(); c.rect(X0,30,VIEWB*7*S,70); c.clip();
+    for(let w=g.scroll-1; w<g.scroll+VIEWB+2; w++){
+      if(w<0) continue;
+      const x=X0+(7*w-g.px)*S;
+      c.fillStyle=cols[w%cols.length]; c.globalAlpha=.85; c.fillRect(x+1,34,7*S-2,62); c.globalAlpha=1;
+      c.fillStyle='#000'; c.font='bold 15px system-ui'; c.fillText('tile '+w,x+8,70);
+      if(g.shift){ c.fillStyle='rgba(0,0,0,.35)'; c.fillRect(x+1,34,g.shift*S-1,62); }
+    }
+    c.restore();
+    c.strokeStyle='#ff9a4d'; c.lineWidth=2; c.fillStyle='#ff9a4d'; c.font='12px ui-monospace,monospace';
+    for(let b=0;b<=VIEWB;b++){ const x=X0+b*7*S; c.beginPath(); c.moveTo(x,22); c.lineTo(x,108); c.stroke(); if(b<VIEWB) c.fillText('byte '+b,x+12,124); }
+    c.fillStyle='#aaa'; c.fillText('screen',6,124); c.fillText('map',6,70);
+    $('sinfo').innerHTML='<span>view position (scrpx)</span><span>'+g.px+' pixels</span>'+
+      '<span>left map column (scroll)</span><span>'+g.scroll+'</span>'+
+      '<span>phase</span><span>'+g.j+' → tiles shifted left by '+g.shift+' pixel'+(g.shift===1?'':'s')+'</span>'+
+      '<span>what happens</span><span>'+(g.shift? 'the darkened first '+g.shift+' pixel'+(g.shift===1?'':'s')+' of each tile spill into the byte on its left; the other '+(7-g.shift)+' stay in its own byte' : 'tiles and bytes line up: a straight copy')+'</span>';
+  }
+  $('sR').onclick=()=>{ if(P<30)P++; draw(); }; $('sL').onclick=()=>{ if(P>0)P--; draw(); }; draw();
+})();
+
+/* ---------- row renderer ---------- */
+(function(){
+  const N=10, S=10, X0=40;
+  const PAT={0:0, 1:0b0011100, 2:0b1111111, 3:0b1100011, 4:0b0001111};   // one line of four tiles
+  const COL={1:'#2bd94a',2:'#ff7a1a',3:'#c85cff',4:'#e8e6df'};
+  const MAPROW=[0,0,0,1,0,2,2,0,3,0,4];       // cells 0..9 on screen, 10 = just off the right edge
+  let ph=1, y, mode, pd, out, occ, started, msg, timer=null, last=-1;
+  const shift=()=>[0,4,1][ph];
+  const tr=p=>p>>shift(), tq=p=>shift()?(p<<(7-shift()))&0x7F:0;
+  function reset(){ out=new Array(N).fill(0); occ=new Array(N).fill(0); out[1]=0b0110110; occ[1]=1; out[2]=0b1011101; occ[2]=1;
+    y=ph?N:N-1; mode='scan'; pd=0; started=false; last=-1; msg='Cells 1 and 2 hold something left from two frames ago (occupancy flags set). Press Step.'; if(timer){clearInterval(timer);timer=null;} draw(); }
+  function step(){
+    if(y<0){ msg='Row finished. Every byte that needed it was written once.'; if(timer){clearInterval(timer);timer=null;} draw(); return; }
+    last=y; const t=MAPROW[y];
+    if(y===N){ if(t){ pd=tq(PAT[t]); mode=pd?'pend':'scan'; msg='Cell '+N+' is just off the right edge. Its tile is not drawn, but its spill is kept (prime).'; } else msg='Nothing just off the right edge.'; y--; draw(); return; }
+    if(mode==='scan'){
+      if(!t && !occ[y]) msg='Cell '+y+': no tile, flag clear → skip (15 cycles).';
+      else if(!t){ out[y]=0; occ[y]=0; msg='Cell '+y+': no tile, but the flag says something old is here → blank it, clear the flag.'; }
+      else { out[y]=tr(PAT[t]); occ[y]=1; pd=tq(PAT[t]); mode=pd?'pend':'scan'; msg='Cell '+y+': tile, nothing spilling in → blitter A stores its own part'+(pd?' and keeps its spill in pd.':'; it spills nothing.'); }
+    } else {
+      if(t){ out[y]=tr(PAT[t])|pd; occ[y]=1; pd=tq(PAT[t]); mode=pd?'pend':'scan'; msg='Cell '+y+': tile AND a spill from the right → blitter B stores (own part OR pd)'+(pd?', keeps the new spill.':'.'); }
+      else { out[y]=pd; occ[y]=1; pd=0; mode='scan'; msg='Cell '+y+': no tile, but a spill is waiting → store pd alone, set the flag.'; }
+    }
+    y--; draw();
+  }
+  function px(c,bits,x0,yy,h,colour){ for(let q=0;q<7;q++) if(bits>>q&1){ c.fillStyle=colour; c.fillRect(x0+q*S,yy,S-1,h); } }
+  function draw(){
+    const c=$('rcv').getContext('2d'); c.fillStyle='#000'; c.fillRect(0,0,760,210);
+    c.font='12px ui-monospace,monospace';
+    c.fillStyle='#aaa'; c.fillText('map tiles, at their place on screen',X0,14);
+    for(let i=0;i<=N;i++){ const t=MAPROW[i]; if(t) for(let q=0;q<7;q++) if(PAT[t]>>q&1){ const x=X0+(i*7+q-shift())*S; if(x>=X0-1&&x<X0+N*7*S){ c.fillStyle=COL[t]; c.fillRect(x,22,S-1,22);} } }
+    c.fillStyle='#aaa'; c.fillText('screen bytes after this pass (stale content in grey)',X0,70);
+    for(let i=0;i<N;i++){
+      if(i===last){ c.fillStyle='#4a3f12'; c.fillRect(X0+i*7*S,76,7*S,30); }
+      px(c,out[i],X0+i*7*S,80,22, (i>y)?'#e8e6df':'#777');
+      c.fillStyle = occ[i]?'#6cc4e0':'#444'; c.fillRect(X0+i*7*S+2,128,7*S-4,14);
+      c.fillStyle='#000'; c.fillText(occ[i]?'1':'0',X0+i*7*S+30,139);
+      c.fillStyle='#aaa'; c.fillText('cell '+i,X0+i*7*S+12,160);
+    }
+    c.fillStyle='#aaa'; c.fillText('occ',6,139);
+    c.strokeStyle='#ff9a4d'; c.lineWidth=1.5;
+    for(let b=0;b<=N;b++){ const x=X0+b*7*S; c.beginPath(); c.moveTo(x,18); c.lineTo(x,112); c.stroke(); }
+    c.fillStyle='#aaa'; c.fillText('pd (carried spill): ',X0,190);
+    c.strokeStyle='#666'; c.strokeRect(X0+150,176,7*S,20); px(c,pd,X0+150,178,16,'#ffd54a');
+    c.fillStyle='#aaa'; c.fillText(mode==='pend'?'waiting for the next cell':'empty',X0+235,190);
+    if(y>=0 && y<N){ c.fillStyle='#ff9a4d'; c.fillText('▲ next',X0+y*7*S+12,174); }
+    $('rout').textContent=msg;
+  }
+  document.querySelectorAll('.rph').forEach(b=>b.onclick=()=>{ document.querySelectorAll('.rph').forEach(x=>x.classList.remove('on')); b.classList.add('on'); ph=+b.dataset.ph; reset(); });
+  $('rstep').onclick=step; $('rreset').onclick=reset;
+  $('rrun').onclick=()=>{ if(timer) return; timer=setInterval(step,650); };
+  reset();
+})();
+
+/* ---------- sprite pre-shift ---------- */
+(function(){
+  const ART=["....WW..WW....","...WWW.WWW....","...WWWWWWW....","....WWWWW.....","..OOKKKOOOWW..",".OOOKKKOOOWWW.","WOOOKKKOOOWKW.",".OOOKKKOOOWWW.","..OOKKKOOOWW..",".............."];
+  const C={W:'#fff',O:'#ff7a1a',K:'#333'};
+  const S=10, X0=20;
+  function draw(){
+    const x=+$('spx').value, col=2*Math.floor(x/14), copy=(x%14)/2;
+    $('spxv').textContent='screen x = '+x;
+    const c=$('spcv').getContext('2d'); c.fillStyle='#000'; c.fillRect(0,0,700,150);
+    c.fillStyle='#1d2b33'; c.fillRect(X0+col*7*S,6,4*7*S,112);                 // the 4-byte block
+    ART.forEach((r,ry)=>[...r].forEach((ch,rx)=>{ if(ch!=='.'){ c.fillStyle=C[ch]; c.fillRect(X0+(x+rx)*S,10+ry*S,S-1,S-1);} }));
+    c.strokeStyle='#ff9a4d'; c.fillStyle='#ff9a4d'; c.font='12px ui-monospace,monospace';
+    for(let b=0;b<=9;b++){ const xx=X0+b*7*S; c.beginPath(); c.moveTo(xx,2); c.lineTo(xx,122); c.stroke(); if(b<9) c.fillText('byte '+b,xx+14,138); }
+    $('spinfo').innerHTML='<span>byte column</span><span>2 × (x ÷ 14) = '+col+'  (always even, so the colours match the stored copy)</span>'+
+      '<span>stored copy</span><span>(x mod 14) ÷ 2 = '+copy+' → the image shifted right by '+(copy*2)+' pixels</span>'+
+      '<span>bytes written</span><span>4 per line, columns '+col+'–'+(col+3)+' (shaded), 10 lines</span>';
+  }
+  $('spx').oninput=draw; draw();
+})();
+
+/* ---------- collision ---------- */
+(function(){
+  const S=5, GW=20, GH=8;                     // 140 x 64 pixels of meadow
+  const cv=$('ccv'), c=cv.getContext('2d');
+  const grid=[]; for(let r=0;r<GH;r++) grid.push(new Array(GW).fill(0));
+  const put=(c0,r0,w,h,id)=>{for(let r=r0;r<r0+h;r++)for(let q=c0;q<c0+w;q++)grid[r][q]=id;};
+  put(3,3,2,2,38); put(3,5,2,3,6);            // blossom + stem
+  put(7,4,2,2,70); put(7,6,2,2,6);            // flytrap + stem
+  put(12,1,6,3,114); put(14,4,2,4,110);       // tree
+  const kind=id=> id===0?['empty','#000']: id<38?['scenery (stem)','#2bd94a']: id<70?['blossom: nectar','#e8e6df']: id<78?['flytrap: deadly','#c85cff']: id<110?['hive','#ff7a1a']:['tree: solid','#8a5a2b'];
+  let bx=4, by=6; const ex=58, ey=4, OFF=18, LIM=29;
+  function probe(x,y){ const pc=Math.floor((x+7)/7), pr=Math.floor((y+5)/8); return {pc,pr,id:(grid[pr]&&grid[pr][pc])||0}; }
+  function move(nx,ny){ nx=Math.max(0,Math.min(GW*7-14,nx)); ny=Math.max(0,Math.min(GH*8-10,ny));
+    if(probe(nx,by).id<110) bx=nx; if(probe(bx,ny).id<110) by=ny; draw(); }
+  function draw(){
+    c.fillStyle='#000'; c.fillRect(0,0,700,330);
+    for(let r=0;r<GH;r++)for(let q=0;q<GW;q++){ const id=grid[r][q]; if(id){ c.fillStyle=kind(id)[1]; c.globalAlpha=.75; c.fillRect(q*7*S+1,r*8*S+1,7*S-2,8*S-2); c.globalAlpha=1; } c.strokeStyle='#2a2a2a'; c.strokeRect(q*7*S,r*8*S,7*S,8*S); }
+    const p=probe(bx,by);
+    c.strokeStyle='#ffd54a'; c.lineWidth=2; c.strokeRect(p.pc*7*S,p.pr*8*S,7*S,8*S); c.lineWidth=1;
+    // enemy (bird 21 x 10) and its effective hit box
+    const dx=ex-bx+OFF, dy=ey-by+7, hx=dx>0&&dx<LIM, hy=dy>=0&&dy<15, hit=hx&&hy;
+    c.fillStyle='#2a8cff'; c.fillRect(ex*S,ey*S,21*S,10*S); c.fillStyle='#fff'; c.font='12px system-ui'; c.fillText('bird',ex*S+6,ey*S+16);
+    c.fillStyle=hit?'#ff5252':'#ffb300'; c.fillRect(bx*S,by*S,14*S,10*S); c.fillStyle='#000'; c.fillText('bee',bx*S+6,by*S+16);
+    c.fillStyle='#fff'; c.beginPath(); c.arc((bx+7)*S,(by+5)*S,4,0,7); c.fill(); c.strokeStyle='#000'; c.stroke();
+    const k=kind(p.id);
+    $('cinfo').innerHTML='<span>bee x, y</span><span>'+bx+', '+by+'</span>'+
+      '<span>probe point (x+7, y+5)</span><span>pixel ('+(bx+7)+', '+(by+5)+') → map column '+p.pc+', row '+p.pr+' (yellow outline)</span>'+
+      '<span>tile there</span><span>id '+p.id+' → '+k[0]+'</span>'+
+      '<span>enemy x − bee x + 18</span><span>'+dx+'  → '+(hx?'<span class="hit">inside</span>':'<span class="ok">outside</span>')+' 1…28</span>'+
+      '<span>enemy y − bee y + 7</span><span>'+dy+'  → '+(hy?'<span class="hit">inside</span>':'<span class="ok">outside</span>')+' 0…14</span>'+
+      '<span>result</span><span>'+(hit?'<span class="hit">HIT: dead = 1</span>':(p.id>=70&&p.id<78?'<span class="hit">flytrap: dead = 1</span>':'<span class="ok">safe</span>'))+'</span>';
+  }
+  let drag=false, ox=0, oy=0;
+  const pos=e=>{ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)*cv.width/r.width/S, (e.clientY-r.top)*cv.height/r.height/S]; };
+  cv.onpointerdown=e=>{ const [mx,my]=pos(e); drag=true; ox=mx-bx; oy=my-by; if(ox<0||ox>14||oy<0||oy>10){ox=7;oy=5;} cv.setPointerCapture(e.pointerId); cv.style.cursor='grabbing'; };
+  cv.onpointermove=e=>{ if(!drag) return; const [mx,my]=pos(e); move(Math.round((mx-ox)/2)*2, Math.round(my-oy)); };
+  cv.onpointerup=()=>{ drag=false; cv.style.cursor='grab'; };
+  cv.onkeydown=e=>{ const d={ArrowLeft:[-4,0],ArrowRight:[4,0],ArrowUp:[0,-3],ArrowDown:[0,3]}[e.key]; if(d){ e.preventDefault(); move(bx+d[0],by+d[1]); } };
+  draw();
+})();
+
+/* ---------- camera ---------- */
+(function(){
+  let dir=0; const THR=[[98,113,125,86],[154,169,181,142]];   // lo, hi, hi2, lo2
+  function draw(){
+    const x=+$('camx').value, t=THR[dir], c=$('camcv').getContext('2d'), k=700/280;
+    c.fillStyle='#000'; c.fillRect(0,0,700,70);
+    c.fillStyle='#17361c'; c.fillRect(t[0]*k,0,(t[1]-t[0])*k,70);
+    c.fillStyle='#3a2a12'; c.fillRect(t[3]*k,0,(t[0]-t[3])*k,70); c.fillRect(t[1]*k,0,(t[2]-t[1])*k,70);
+    c.fillStyle='#ffb300'; c.fillRect(x*k,24,14*k,22);
+    c.fillStyle='#fff'; c.beginPath(); if(dir===0){c.moveTo((x+16)*k,35);c.lineTo((x+22)*k,35);} else {c.moveTo((x-2)*k,35);c.lineTo((x-8)*k,35);} c.strokeStyle='#fff'; c.lineWidth=3; c.stroke();
+    c.fillStyle='#aaa'; c.font='12px ui-monospace,monospace'; c.fillText('0',2,66); c.fillText('279',672,66); c.fillText('rest band '+t[0]+'–'+(t[1]-1),t[0]*k-10,12);
+    $('camxv').textContent='bee at screen x = '+x;
+    let m;
+    if(x>=t[2]) m='More than 12 pixels past the band: the view moves RIGHT two positions this frame.';
+    else if(x>=t[1]) m='Past the band: the view moves RIGHT one position (4 or 6 pixels). Cruising, the bee stays here.';
+    else if(x<t[3]) m='More than 12 pixels short of the band: the view moves LEFT two positions this frame.';
+    else if(x<t[0]) m='Short of the band: the view moves LEFT one position.';
+    else m='Inside the band: the view stays where it is.';
+    $('camout').textContent=m;
+  }
+  $('camR').onclick=()=>{dir=0;$('camR').classList.add('on');$('camL').classList.remove('on');draw();};
+  $('camL').onclick=()=>{dir=1;$('camL').classList.add('on');$('camR').classList.remove('on');draw();};
+  $('camx').oninput=draw; draw();
+})();
+
+/* ---------- sound ---------- */
+(function(){
+  const CPU=1020484, NAMES=['A','A#','B','C','C#','D','D#','E','F','F#','G','G#'];
+  const notes=[]; for(let n=1;n<=28;n++){ const f=440*Math.pow(2,(n-1)/12), half=CPU/(2*f), p=Math.round((half-11)/5);
+    const oct=4+Math.floor((n-1+9)/12); notes.push({n,name:NAMES[(n-1)%12]+oct,f,p,real:CPU/(2*(5*p+11))}); }
+  let ac=null, osc=null, gain=null, seq=null;
+  function beep(freq,ms){ if(!ac){ ac=new (window.AudioContext||window.webkitAudioContext)(); gain=ac.createGain(); gain.gain.value=0.06; gain.connect(ac.destination); }
+    if(osc){ try{osc.stop();}catch(e){} } osc=ac.createOscillator(); osc.type='square'; osc.frequency.value=freq; osc.connect(gain); osc.start(); osc.stop(ac.currentTime+ms/1000); }
+  const box=$('notes');
+  notes.forEach(o=>{ if(o.name.includes('#')) return; const b=document.createElement('button'); b.textContent=o.name;
+    b.onclick=()=>{ [...box.children].forEach(x=>x.classList.remove('on')); b.classList.add('on'); beep(o.real,250);
+      $('noteinfo').innerHTML='<span>wanted</span><span>'+o.f.toFixed(1)+' Hz</span><span>half period</span><span>'+(CPU/(2*o.f)).toFixed(0)+' CPU cycles</span>'+
+        '<span>pitch value</span><span>(half − 11) ÷ 5 = '+o.p+'</span><span>actually played</span><span>'+o.real.toFixed(1)+' Hz ('+(1200*Math.log2(o.real/o.f)).toFixed(0)+' cents off)</span>'; };
+    box.appendChild(b); });
+  const TITLE="E5:2 G5:2 C6:2 G5:2 E5:2 G5:2 C6:4 D6:2 C6:2 B5:2 A5:2 G5:4 R:4 F5:2 A5:2 D6:2 A5:2 F5:2 A5:2 D6:4 E6:2 D6:2 C6:2 B5:2 C6:4 R:4 G5:2 G5:2 A5:2 B5:2 C6:4 E6:4 D6:2 D6:2 C6:2 B5:2 A5:4 G5:4 A5:2 B5:2 C6:2 D6:2 E6:4 C6:4 D6:2 B5:2 G5:2 B5:2 C6:6 R:2".split(' ');
+  $('playtitle').onclick=()=>{ if(seq) clearTimeout(seq); let i=0; const TICK=59, GAP=6;
+    (function next(){ if(i>=TITLE.length){seq=null;return;} const [nm,t]=TITLE[i++].split(':'); const ms=TICK*t;
+      if(nm!=='R'){ const o=notes.find(x=>x.name===nm); beep(o.real,ms); } seq=setTimeout(next,ms+GAP); })(); };
+  $('stopsnd').onclick=()=>{ if(seq){clearTimeout(seq);seq=null;} if(osc){ try{osc.stop();}catch(e){} } };
+  $('noteinfo').innerHTML='<span>click a note</span><span>to see how it becomes a delay value</span>';
+})();
+</script>
+</body>
+</html>
