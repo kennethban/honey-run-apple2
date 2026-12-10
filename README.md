@@ -142,3 +142,7 @@ To change the art, edit the text pictures in `tools/gfx.py` and rebuild;
 `build/art_preview.png` shows every tile and sprite. `python tools/test_game.py`
 plays through collecting, depositing, dying, finishing a day and a full flight
 out and back, and saves screenshots to `build/shots/`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
