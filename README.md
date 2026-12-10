@@ -4,7 +4,14 @@ A side-scrolling game for the Apple II+ (48K), written in 6502 machine language.
 You are a bee: leave the hive, fly right across the meadow, gather nectar from
 flowers and carry it home before the sun goes down.
 
-![Gameplay](docs/screenshot.png)
+![A flight: gathering nectar, a spider on its thread, and a caught bee](docs/gameplay.gif)
+
+| Title page | In the meadow |
+| --- | --- |
+| ![Title page](docs/title.png) | ![In the meadow](docs/screenshot.png) |
+
+The animation and pictures are frames from the real program, run in the
+project's own 6502 simulator (so the animation's speed is approximate).
 
 ## Running it
 
